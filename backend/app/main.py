@@ -1,11 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import settings
-from .routers import auth, candidates, resumes
+from . import discovery
+from .routers import auth, candidates, jobs, resumes
 from .security import SAFE_METHODS
 
-app = FastAPI(title="JobPilot AI", docs_url=None if settings.is_production else "/docs", redoc_url=None,
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    discovery.start_scheduler()
+    yield
+    discovery.stop_scheduler()
+
+
+app = FastAPI(title="JobPilot AI", lifespan=lifespan, docs_url=None if settings.is_production else "/docs", redoc_url=None,
               openapi_url=None if settings.is_production else "/openapi.json")
 
 
@@ -36,3 +47,4 @@ def health():
 app.include_router(auth.router)
 app.include_router(candidates.router)
 app.include_router(resumes.router)
+app.include_router(jobs.router)

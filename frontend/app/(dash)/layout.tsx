@@ -7,7 +7,10 @@ import { ErrorNote } from "@/components/ui";
 import { UserContext } from "@/components/user";
 import { api, errorText, type User } from "@/lib/api";
 
-const NAV = [{ href: "/candidates", label: "Candidates" }];
+const NAV = [
+  { href: "/candidates", label: "Candidates" },
+  { href: "/jobs", label: "Job discovery" },
+];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();

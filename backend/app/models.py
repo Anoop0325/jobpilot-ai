@@ -22,9 +22,9 @@ class UTCDateTime(TypeDecorator):
         return value.astimezone(timezone.utc) if value else value
 
     def process_result_value(self, value, dialect):
-        if value and value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
-        return value
+        if not value:
+            return value
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 class Base(DeclarativeBase):
@@ -215,6 +215,9 @@ class JobSource(Base):
     identifier: Mapped[str] = mapped_column(String(500))
     enabled: Mapped[bool] = mapped_column(default=True)
     last_synced_at: Mapped[datetime | None]
+    last_attempt_at: Mapped[datetime | None]
+    syncing_since: Mapped[datetime | None]
+    last_error: Mapped[str | None] = mapped_column(Text)
 
 
 class Job(Base):
@@ -225,7 +228,7 @@ class Job(Base):
     external_id: Mapped[str] = mapped_column(String(200))
     company: Mapped[str] = mapped_column(String(200))
     title: Mapped[str] = mapped_column(String(300))
-    location: Mapped[str | None] = mapped_column(String(300))
+    location: Mapped[str | None] = mapped_column(Text)  # several are joined with " | "
     is_remote: Mapped[bool | None]
     min_experience: Mapped[float | None]
     max_experience: Mapped[float | None]
@@ -237,7 +240,10 @@ class Job(Base):
     dedupe_key: Mapped[str] = mapped_column(String(64), index=True)
     source_url: Mapped[str] = mapped_column(String(1000))
     discovered_at: Mapped[datetime] = mapped_column(default=utcnow)
+    posted_at: Mapped[datetime | None]
     closed_at: Mapped[datetime | None]
+    # Set when this is another listing of a job already known. Points to the listing to use.
+    duplicate_of_id: Mapped[int | None] = mapped_column(ForeignKey("jobs.id", ondelete="SET NULL"), index=True)
 
 
 class CandidateJobMatch(Base):

@@ -16,9 +16,9 @@ def test_every_route_requires_login():
     for path, methods in paths.items():
         if path not in ("/api/health", "/api/auth/login", "/api/auth/logout"):
             for method in methods:
-                assert client.request(method, path.format(candidate_id=1, resume_id=1), json={}).status_code == 401
+                assert client.request(method, path.format(candidate_id=1, resume_id=1, source_id=1, job_id=1), json={}).status_code == 401
                 checked += 1
-    assert checked == 15
+    assert checked == 22
 
 
 def test_viewer_is_read_only(login, admin):
@@ -32,6 +32,7 @@ def test_viewer_is_read_only(login, admin):
         ("put", f"/{cid}/consent", {"note": "x"}), ("delete", f"/{cid}/consent", None),
         ("post", f"/{cid}/resumes", None), ("put", f"/{cid}/resumes/1/default", None),
         ("delete", f"/{cid}/resumes/1", None),
+        ("post", "/../sources", {"url": "https://jobs.lever.co/x"}), ("post", "/../sources/sync", None),
         ("post", "/bulk", {"candidate_ids": [cid], "action": "DEACTIVATE"}),
     ]:
         assert viewer.request(method, f"/api/candidates{path}", json=payload).status_code == 403, (method, path)

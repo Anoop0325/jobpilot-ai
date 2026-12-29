@@ -57,6 +57,38 @@ export type Resume = {
   structured_profile: ExtractedProfile | null;
 };
 
+export type JobSource = {
+  id: number;
+  kind: "GREENHOUSE" | "LEVER" | "CAREER_PAGE" | "SEARCH" | "API";
+  name: string;
+  identifier: string;
+  enabled: boolean;
+  last_synced_at: string | null;
+  syncing_since: string | null;
+  last_error: string | null;
+  open_jobs: number;
+};
+
+export type JobSummary = {
+  id: number;
+  company: string;
+  title: string;
+  location: string | null;
+  is_remote: boolean | null;
+  min_experience: number | null;
+  max_experience: number | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string | null;
+  source_url: string;
+  posted_at: string | null;
+  mismatches: string[] | null;
+  unknown: string[] | null;
+};
+
+export type JobPage = { total: number; items: JobSummary[] };
+export type Job = JobSummary & { description: string; other_listings: string[] };
+
 export type BulkAction = "ACTIVATE" | "DEACTIVATE" | "ENABLE_AUTOMATION" | "DISABLE_AUTOMATION";
 export type BulkResult = { updated: number[]; skipped: { candidate_id: number; reason: string }[] };
 

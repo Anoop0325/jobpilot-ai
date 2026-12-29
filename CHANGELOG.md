@@ -18,3 +18,13 @@
 - Candidate export is now a ZIP with all records and resume files; deleting a candidate also deletes their files.
 - Known limits: scanned resumes have no readable text (no OCR), and unusual layouts may miss job titles or companies.
 - PyMuPDF is AGPL-licensed: distributing or hosting this app for others requires open-sourcing it or buying a commercial licence.
+
+## Phase 3: Job discovery (2026-12-29)
+- Sources: Greenhouse and Lever public feeds, and careers pages that publish schema.org JobPosting data. Pasting an address detects the type.
+- Google is used through search links opened by hand; results are not collected. LinkedIn, Indeed, Naukri and similar sites are refused.
+- Careers pages follow robots.txt, one request per second, at most 30 job pages. Private network addresses are blocked.
+- Enabled sources refresh every 6 hours (`JOBPILOT_SYNC_HOURS`) while the backend runs. A failed refresh keeps the existing jobs and does not affect other sources.
+- Filtering by title, location, experience, salary and excluded companies is rule-based. Missing details are shown as "not stated" and never rule a job out.
+- Duplicates: across sources, same company, title and place; within a source, only if the text is also identical. The oldest open listing is kept.
+- Migrations now run with SQLite foreign keys off and verify references afterwards, because table rebuilds would otherwise delete linked rows.
+- Phase 6 must check a job's whole duplicate group before applying, since another listing takes over when the original closes.

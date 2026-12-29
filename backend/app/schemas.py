@@ -8,7 +8,7 @@ from pydantic import (
     TypeAdapter, model_validator,
 )
 
-from .models import RemotePreference, Role
+from .models import RemotePreference, Role, SourceKind
 
 _http_url = TypeAdapter(HttpUrl)
 
@@ -178,3 +178,57 @@ class BulkSkip(BaseModel):
 class BulkOut(BaseModel):
     updated: list[int]
     skipped: list[BulkSkip]
+
+
+class SourceIn(BaseModel):
+    url: Text(500)
+    name: OptText(200) = None
+
+
+class SourcePatch(BaseModel):
+    enabled: bool
+
+
+class SourceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    kind: SourceKind
+    name: str
+    identifier: str
+    enabled: bool
+    last_synced_at: datetime | None
+    syncing_since: datetime | None
+    last_error: str | None
+    open_jobs: int = 0
+
+
+class JobSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    company: str
+    title: str
+    location: str | None
+    is_remote: bool | None
+    min_experience: float | None
+    max_experience: float | None
+    salary_min: int | None
+    salary_max: int | None
+    salary_currency: str | None
+    source_url: str
+    posted_at: datetime | None
+    discovered_at: datetime
+    # Only when jobs are checked against a candidate.
+    mismatches: list[str] | None = None
+    unknown: list[str] | None = None
+
+
+class JobPage(BaseModel):
+    total: int
+    items: list[JobSummary]
+
+
+class JobOut(JobSummary):
+    description: str
+    closed_at: datetime | None
+    duplicate_of_id: int | None
+    other_listings: list[str] = []
