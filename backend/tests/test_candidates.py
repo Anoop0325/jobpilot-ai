@@ -1,7 +1,12 @@
+import io
+import json
+import zipfile
+
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from app import storage
 from app.models import (
     Application, AutomationLog, AutomationTask, Base, CandidateJobMatch, CoverLetter, CustomizedResume, Job,
     JobSource, Recommendation, Resume, SourceKind,
@@ -36,7 +41,7 @@ def seed_job(db) -> Job:
 
 
 def add_resume(db, cid, name, **kw) -> Resume:
-    resume = Resume(candidate_id=cid, original_filename="cv.pdf", storage_key=f"key-{name}",
+    resume = Resume(candidate_id=cid, original_filename="cv.pdf", storage_key=storage.save(cid, ".pdf", name.encode()),
                     content_type="application/pdf", size_bytes=1, sha256=name, **kw)
     db.add(resume)
     db.flush()
@@ -136,17 +141,23 @@ def test_export_and_delete_cover_one_candidate_only(admin, db):
     assert len(owned) == 9
 
     export = admin.get(f"{URL}/{a}/export")
-    body = export.json()
+    archive = zipfile.ZipFile(io.BytesIO(export.content))
+    text = archive.read("data.json").decode()
+    body = json.loads(text)
+    resume_id = body["resumes"][0]["id"]
+    assert archive.namelist() == ["data.json", f"resumes/{resume_id}-cv.pdf"]
+    assert archive.read(archive.namelist()[1]) == f"r{a}".encode()
     assert body["candidates"][0]["email"] == "asha@example.com"
     for table in owned:
         assert [row["candidate_id"] for row in body[table.name]] == [a], table.name
-    assert "ravi" not in export.text and "storage_key" not in export.text
+    assert "ravi" not in text and "storage_key" not in text
 
     assert admin.delete(f"{URL}/{a}").status_code == 204
     assert admin.get(f"{URL}/{a}").status_code == 404
     for table in owned:
         assert db.scalars(select(table.c.candidate_id)).all() == [b], table.name
     assert db.scalar(select(func.count()).select_from(Job)) == 1
+    assert not storage.path(str(a)).exists() and len(list(storage.path(str(b)).iterdir())) == 1
 
 
 def test_database_blocks_cross_candidate_references(admin, db):

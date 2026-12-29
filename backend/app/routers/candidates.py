@@ -1,10 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException
+import io
+import zipfile
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import storage
 from ..db import get_db
-from ..models import Base, Candidate, CandidatePreferences, ExcludedCompany, User, utcnow
+from ..models import Base, Candidate, CandidatePreferences, ExcludedCompany, Resume, User, utcnow
 from ..schemas import (
     BulkAction, BulkIn, BulkOut, BulkSkip, CandidateIn, CandidateOut, CandidateSummary, ConsentIn,
 )
@@ -115,6 +121,7 @@ def update_candidate(body: CandidateIn, candidate: Candidate = Depends(get_candi
 def delete_candidate(candidate: Candidate = Depends(get_candidate), db: Session = Depends(get_db)):
     db.delete(candidate)
     db.commit()
+    storage.delete_candidate(candidate.id)
 
 
 @router.put("/{candidate_id}/consent", response_model=CandidateOut)
@@ -134,8 +141,8 @@ def revoke_consent(candidate: Candidate = Depends(get_candidate), db: Session = 
 
 
 @router.get("/{candidate_id}/export", dependencies=[Depends(require_admin)])
-def export_candidate(candidate: Candidate = Depends(get_candidate), db: Session = Depends(get_db)) -> dict:
-    """Every stored record for one candidate. New candidate tables are included automatically."""
+def export_candidate(candidate: Candidate = Depends(get_candidate), db: Session = Depends(get_db)):
+    """ZIP of every stored record and resume file for one candidate. New candidate tables are included automatically."""
     export: dict = {"exported_at": utcnow()}
     for table in Base.metadata.sorted_tables:
         key = table.c.id if table.name == "candidates" else table.c.get("candidate_id")
@@ -143,4 +150,11 @@ def export_candidate(candidate: Candidate = Depends(get_candidate), db: Session 
             continue
         columns = [c for c in table.c if c.name != "storage_key"]
         export[table.name] = [dict(r) for r in db.execute(select(*columns).where(key == candidate.id)).mappings()]
-    return export
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("data.json", JSONResponse(jsonable_encoder(export)).body)
+        for resume in db.scalars(select(Resume).where(Resume.candidate_id == candidate.id)):
+            z.write(storage.path(resume.storage_key), f"resumes/{resume.id}-{resume.original_filename}")
+    return Response(archive.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="candidate-{candidate.id}.zip"'})

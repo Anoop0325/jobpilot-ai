@@ -9,16 +9,16 @@ from app.main import app
 from app.models import Role, User, UserSession, utcnow
 
 
-def test_every_candidate_route_requires_login():
+def test_every_route_requires_login():
     client = TestClient(app)
     paths = app.openapi()["paths"]
     checked = 0
     for path, methods in paths.items():
-        if path.startswith("/api/candidates"):
+        if path not in ("/api/health", "/api/auth/login", "/api/auth/logout"):
             for method in methods:
-                assert client.request(method, path.replace("{candidate_id}", "1"), json={}).status_code == 401
+                assert client.request(method, path.format(candidate_id=1, resume_id=1), json={}).status_code == 401
                 checked += 1
-    assert checked == 9
+    assert checked == 15
 
 
 def test_viewer_is_read_only(login, admin):
@@ -30,6 +30,8 @@ def test_viewer_is_read_only(login, admin):
     for method, path, payload in [
         ("post", "", body), ("put", f"/{cid}", body), ("delete", f"/{cid}", None), ("get", f"/{cid}/export", None),
         ("put", f"/{cid}/consent", {"note": "x"}), ("delete", f"/{cid}/consent", None),
+        ("post", f"/{cid}/resumes", None), ("put", f"/{cid}/resumes/1/default", None),
+        ("delete", f"/{cid}/resumes/1", None),
         ("post", "/bulk", {"candidate_ids": [cid], "action": "DEACTIVATE"}),
     ]:
         assert viewer.request(method, f"/api/candidates{path}", json=payload).status_code == 403, (method, path)

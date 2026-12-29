@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ErrorNote } from "@/components/ui";
-import { errorText, type Candidate, type CandidateInput } from "@/lib/api";
+import { errorText, type CandidateInput } from "@/lib/api";
 
 function Label({ text, hint, children }: { text: string; hint?: string; children: ReactNode }) {
   return (
@@ -45,7 +45,9 @@ function List({ name, label, value }: { name: string; label: string; value?: str
   );
 }
 
-function readForm(form: HTMLFormElement): CandidateInput {
+export const CANDIDATE_FORM_ID = "candidate-form";
+
+export function readForm(form: HTMLFormElement): CandidateInput {
   const data = new FormData(form);
   const text = (k: string) => String(data.get(k) ?? "").trim();
   const opt = (k: string) => text(k) || null;
@@ -84,7 +86,7 @@ function readForm(form: HTMLFormElement): CandidateInput {
 }
 
 export function CandidateForm({ candidate: c, readOnly, submitLabel, onSave }: {
-  candidate?: Candidate;
+  candidate?: CandidateInput;
   readOnly?: boolean;
   submitLabel: string;
   onSave: (input: CandidateInput) => Promise<void>;
@@ -107,7 +109,7 @@ export function CandidateForm({ candidate: c, readOnly, submitLabel, onSave }: {
   }
 
   return (
-    <form onSubmit={submit} onChange={() => status === "saved" && setStatus("idle")}>
+    <form id={CANDIDATE_FORM_ID} onSubmit={submit} onChange={() => status === "saved" && setStatus("idle")}>
       <fieldset disabled={readOnly || status === "saving"} className="flex min-w-0 flex-col gap-5">
         <Section title="Contact">
           <Input name="full_name" label="Full name" value={c?.full_name} required maxLength={200} />

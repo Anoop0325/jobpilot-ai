@@ -44,6 +44,19 @@ export type CandidateInput = {
 
 export type Candidate = CandidateInput & Omit<CandidateSummary, keyof CandidateInput> & { consent_note: string | null };
 
+export type ExtractedProfile = Pick<CandidateInput,
+  | "phone" | "linkedin_url" | "github_url" | "current_designation" | "current_company" | "total_experience"
+  | "previous_companies" | "technical_skills" | "education" | "certifications"> & { email: string | null };
+
+export type Resume = {
+  id: number;
+  original_filename: string;
+  size_bytes: number;
+  is_default: boolean;
+  created_at: string;
+  structured_profile: ExtractedProfile | null;
+};
+
 export type BulkAction = "ACTIVATE" | "DEACTIVATE" | "ENABLE_AUTOMATION" | "DISABLE_AUTOMATION";
 export type BulkResult = { updated: number[]; skipped: { candidate_id: number; reason: string }[] };
 
@@ -63,10 +76,11 @@ function describe(detail: unknown): string {
 }
 
 export async function api<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const json = body !== undefined && !(body instanceof FormData);
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: json ? { "Content-Type": "application/json" } : undefined,
+    body: json ? JSON.stringify(body) : (body as FormData | undefined),
   });
   if (response.status === 401 && path !== "/auth/login") {
     // A full reload also drops candidate data held in memory.

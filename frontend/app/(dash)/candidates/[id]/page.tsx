@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { CandidateForm } from "@/components/candidate-form";
+import { CANDIDATE_FORM_ID, CandidateForm, readForm } from "@/components/candidate-form";
+import { ResumeSection } from "@/components/resume-section";
 import { Badge, ErrorNote } from "@/components/ui";
 import { useIsAdmin } from "@/components/user";
-import { api, errorText, type BulkAction, type BulkResult, type Candidate } from "@/lib/api";
+import { fillFromResume } from "@/lib/fill-from-resume";
+import { api, errorText, type BulkAction, type BulkResult, type Candidate, type CandidateInput, type ExtractedProfile } from "@/lib/api";
 
 export default function CandidatePage() {
   const { id } = useParams<{ id: string }>();
@@ -16,6 +18,8 @@ export default function CandidatePage() {
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Suggestions from a resume, merged with what is in the form. Nothing is stored until it is saved.
+  const [draft, setDraft] = useState<{ version: number; input: CandidateInput } | null>(null);
   const [confirming, setConfirming] = useState(false);
 
   useEffect(() => {
@@ -39,6 +43,12 @@ export default function CandidatePage() {
     if (result.skipped.length) throw new Error(result.skipped[0].reason);
     setCandidate(await api<Candidate>(path));
   });
+
+  function fill(found: ExtractedProfile): string[] {
+    const { input, filled } = fillFromResume(readForm(document.getElementById(CANDIDATE_FORM_ID) as HTMLFormElement), found);
+    if (filled.length) setDraft((d) => ({ version: (d?.version ?? 0) + 1, input }));
+    return filled;
+  }
 
   function recordConsent(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -99,16 +109,18 @@ export default function CandidatePage() {
         )}
       </section>
 
-      <CandidateForm candidate={c} readOnly={!isAdmin} submitLabel="Save changes"
+      <ResumeSection path={path} candidateEmail={c.email} isAdmin={isAdmin} onFill={fill} />
+
+      <CandidateForm key={draft?.version} candidate={draft?.input ?? c} readOnly={!isAdmin} submitLabel="Save changes"
         onSave={async (input) => setCandidate(await api<Candidate>(path, "PUT", input))} />
 
       {isAdmin && (
         <section className="card flex flex-wrap items-center gap-3 p-5">
           <h2 className="mr-auto font-semibold">Candidate data</h2>
-          <a className="btn" href={`/api${path}/export`} download={`candidate-${id}.json`}>Export data</a>
+          <a className="btn" href={`/api${path}/export`} download={`candidate-${id}.zip`}>Export data</a>
           {confirming ? (
             <>
-              <span className="text-sm">Delete this candidate and all their records? This cannot be undone.</span>
+              <span className="text-sm">Delete this candidate and all their records and resumes? This cannot be undone.</span>
               <button className="btn" onClick={() => setConfirming(false)}>Cancel</button>
               <button className="btn btn-danger" disabled={busy}
                 onClick={() => run(async () => { await api(path, "DELETE"); router.replace("/candidates"); })}>

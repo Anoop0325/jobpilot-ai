@@ -1,11 +1,13 @@
 import os
 import secrets
+import shutil
 import tempfile
 from pathlib import Path
 
 # TEST_DATABASE_URL must point at a disposable database: every table is emptied between tests.
 _tmp = tempfile.TemporaryDirectory()
 os.environ["JOBPILOT_DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_tmp.name}/test.db")
+os.environ["JOBPILOT_STORAGE_DIR"] = f"{_tmp.name}/files"
 os.environ["JOBPILOT_ENV"] = "development"
 os.environ["JOBPILOT_ALLOWED_ORIGINS"] = '["http://localhost:3000"]'
 
@@ -14,6 +16,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import Base, Role, User
@@ -43,6 +46,7 @@ def db():
 def clean(migrated):
     yield
     login_throttle._failures.clear()
+    shutil.rmtree(settings.storage_dir, ignore_errors=True)
     with SessionLocal() as session:
         for table in reversed(Base.metadata.sorted_tables):
             session.execute(table.delete())

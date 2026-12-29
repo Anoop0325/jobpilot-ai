@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     env: Literal["development", "production"] = "development"
     database_url: str = f"sqlite:///{BACKEND_DIR / 'data' / 'jobpilot.db'}"
+    storage_dir: Path = BACKEND_DIR / "data" / "files"
+    max_upload_mb: int = 5
     allowed_origins: list[str] = ["http://localhost:3000"]
     session_hours: int = 12
 

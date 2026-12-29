@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import datetime
 from enum import Enum
 from typing import Annotated
@@ -20,8 +21,12 @@ def _check_url(v: str | None) -> str | None:
     return str(_http_url.validate_python(v)) if v else None
 
 
-def _unique(items: list[str]) -> list[str]:
-    return list({i.casefold(): i for i in reversed(items)}.values())[::-1]
+def unique(items: Iterable[str]) -> list[str]:
+    """Removes case-insensitive duplicates, keeping the first spelling and position."""
+    seen: dict[str, str] = {}
+    for item in items:
+        seen.setdefault(item.casefold(), item)
+    return list(seen.values())
 
 
 def Text(max_length: int):
@@ -33,8 +38,8 @@ def OptText(max_length: int):
 
 
 Url = Annotated[OptText(500), AfterValidator(_check_url)]
-Items = Annotated[list[Text(300)], Field(max_length=200), AfterValidator(_unique)]
-Companies = Annotated[list[Text(200)], Field(max_length=500), AfterValidator(_unique)]
+Items = Annotated[list[Text(300)], Field(max_length=200), AfterValidator(unique)]
+Companies = Annotated[list[Text(200)], Field(max_length=500), AfterValidator(unique)]
 Years = Annotated[float, Field(ge=0, le=70)]
 Money = Annotated[int, Field(ge=0, le=2_000_000_000)]
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
@@ -122,6 +127,31 @@ class CandidateOut(CandidateBase):
     preferences: PreferencesBase
     excluded_companies: Annotated[
         list[str], BeforeValidator(lambda rows: [getattr(r, "name", r) for r in rows])]
+
+
+class ExtractedProfile(BaseModel):
+    """What was found in a resume. Suggestions only: nothing is written to the candidate until it is reviewed."""
+    email: str | None = None
+    phone: str | None = None
+    linkedin_url: str | None = None
+    github_url: str | None = None
+    current_designation: str | None = None
+    current_company: str | None = None
+    total_experience: float | None = None
+    previous_companies: list[str] = []
+    technical_skills: list[str] = []
+    education: list[str] = []
+    certifications: list[str] = []
+
+
+class ResumeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    original_filename: str
+    size_bytes: int
+    is_default: bool
+    created_at: datetime
+    structured_profile: ExtractedProfile | None
 
 
 class ConsentIn(BaseModel):
